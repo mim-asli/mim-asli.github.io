@@ -14,7 +14,7 @@ let install=btn('نصب و آفلاین',()=>{
  if(window.installEvent)content.append(btn('نصب روی دستگاه',async e=>{await window.installEvent.prompt();window.installEvent=null;e.target.remove()},'primary'));
  const status=make('p','در حال بررسی ذخیرهٔ درس‌ها…');content.append(status,make('p','بدون اینترنت از صفحهٔ ورود، مطالعهٔ آفلاین رو انتخاب کن. تمرین‌ها، فلش‌کارت و ترمینال در دسترس‌اند. تغییرات این حالت موقتی‌اند و وارد حساب نمی‌شن. لینک‌های بیرونی اینترنت می‌خوان.'));
  if(!navigator.serviceWorker)status.textContent='مرورگر از ذخیرهٔ آفلاین پشتیبانی نمی‌کنه.';
- else {let timer=setTimeout(()=>status.textContent='دانلود کامل نشده. با اتصال اینترنت صفحه رو دوباره باز کن.',10000);navigator.serviceWorker.ready.then(async()=>{clearTimeout(timer);const cache=await caches.open('madar-v3-01');status.textContent=(await cache.keys()).length===12?'✓ درس‌ها برای مطالعهٔ آفلاین آماده‌اند.':'ذخیرهٔ آفلاین هنوز کامل نیست.'}).catch(()=>status.textContent='دریافت فایل‌ها ناموفق بود.')}
+ else {let timer=setTimeout(()=>status.textContent='دانلود کامل نشده. با اتصال اینترنت صفحه رو دوباره باز کن.',10000);navigator.serviceWorker.ready.then(async()=>{clearTimeout(timer);const cache=await caches.open('madar-v3-02');status.textContent=(await cache.keys()).length===12?'✓ درس‌ها برای مطالعهٔ آفلاین آماده‌اند.':'ذخیرهٔ آفلاین هنوز کامل نیست.'}).catch(()=>status.textContent='دریافت فایل‌ها ناموفق بود.')}
 });
 const tray=make('div',null,'toolTray');tray.append(themeButton,install);by('statusText').before(tray);
 function passwordDialog(action){

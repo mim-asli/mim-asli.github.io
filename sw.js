@@ -1,4 +1,4 @@
-const NAME='madar-v3-01',files=['/','/manifest.webmanifest','/madar-180.png','/madar-192.png','/madar-512.png','/supabase-2.121.0.js','/tools-v3.js',...Array.from({length:5},(_,i)=>'/course65-'+i+'.txt')];
+const NAME='madar-v3-02',files=['/','/manifest.webmanifest','/madar-180.png','/madar-192.png','/madar-512.png','/supabase-2.121.0.js','/tools-v3.js',...Array.from({length:5},(_,i)=>'/course65-'+i+'.txt')];
 self.addEventListener('install',e=>e.waitUntil((async()=>{let c=await caches.open(NAME);await c.addAll(files.map(x=>new Request(x,{cache:'reload'})));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith('madar-v')&&n!==NAME)await caches.delete(n);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{
