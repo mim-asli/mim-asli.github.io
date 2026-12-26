@@ -1,4 +1,4 @@
-<!doctype html><html class=locked dir=rtl lang=fa><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>مدار • مسیر یادگیری دواپس</title><!-- Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
+<!doctype html><html class=locked dir=rtl lang=fa><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=preconnect href="https://kuiycnaskkkcoeikobin.supabase.co" crossorigin><title>مدار • مسیر یادگیری دواپس</title><!-- Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -250,11 +250,40 @@ const el=id=>document.getElementById(id), form=el('account'), msg=el('statusText
 if(!projectURL||!publishableKey.startsWith('sb_publishable_')){
  msg.textContent='برای فعال‌سازی، تنظیمات Supabase را در auth.js وارد کن.';return
 }
-const client=supabase.createClient(projectURL,publishableKey,{auth:{storage:sessionStorage}});
+
+const timeoutFetch=async(input,opts={},ms=8000)=>{
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(new TypeError('network timeout')),ms);
+ const upstream=opts.signal;
+ const cancel=()=>ctrl.abort(upstream.reason);
+ if(upstream?.aborted)cancel();else upstream?.addEventListener('abort',cancel,{once:true});
+ try{return await fetch(input,{...opts,signal:ctrl.signal})}
+ finally{clearTimeout(timer);upstream?.removeEventListener('abort',cancel)}
+};
+const files=Array.from({length:5},(_,i)=>'course65-'+i+'.txt');
+let course;
+function preload(){
+ if(!course)course=Promise.all(files.map(async path=>{
+ for(let attempt=0;attempt<2;attempt++)try{const r=await timeoutFetch(path,{priority:'low'},6500);if(r.ok)return await r.text()}catch{}
+ throw Error('lesson load')
+ })).then(arr=>arr.join('')).catch(()=>{course=null;return null});
+ return course
+}
+preload();
+const client=supabase.createClient(projectURL,publishableKey,{auth:{storage:sessionStorage},global:{fetch:(input,opts)=>timeoutFetch(input,opts,String(input).includes('/auth/v1/token')?5500:9000)}});
+const connectionError='اتصال به سرویس حساب برقرار نشد. اینترنت یا یک شبکهٔ دیگر رو بررسی کن و دوباره تلاش کن.';
+const retry=document.createElement('button');retry.type='button';retry.hidden=true;retry.textContent='تلاش دوباره';retry.onclick=()=>location.reload();msg.after(retry);
+function failed(err){
+ if(err?.message==='lesson load'){msg.textContent='ورود موفق بود اما دریافت درس‌ها کامل نشد.';retry.hidden=false}
+ else if(err?.message==='progress'){msg.textContent='ورود تأیید شد اما پیشرفت دریافت نشد. برای جلوگیری از جایگزینی اطلاعات، دوباره تلاش کن.';retry.hidden=false}
+ else if(err?.code==='invalid_credentials')msg.textContent='نام کاربری یا رمز عبور درست نیست.';
+ else if(err?.status===429)msg.textContent='تعداد درخواست‌ها زیاده. چند دقیقه بعد تلاش کن.';
+ else msg.textContent=connectionError
+}
+
 async function enter(user){
  const uid=user.id, table=()=>client.from('madar_progress');
- const {data,error}=await table().select('data,rev').eq('owner',uid).maybeSingle();
- if(error)throw error;
+ msg.textContent='در حال دریافت پیشرفت…';const ready=preload();const {data,error}=await table().select('data,rev').eq('owner',uid).abortSignal(AbortSignal.timeout(9000)).maybeSingle();
+ if(error)throw Error('progress');msg.textContent='در حال آماده‌سازی درس‌ها…';const lessons=await ready;if(!lessons)throw Error('lesson load');
  let rev=data?.rev||0, last=JSON.stringify(data?.data), pending, busy=false,timer;
  window.initialProgress=data?.data;
  if(!data){try{let old=localStorage.getItem('madar65')||localStorage.getItem('madarDevOps1');if(old&&confirm('پیشرفت محلی این مرورگر رو به حساب خودت منتقل می‌کنی؟ فقط اگر این اطلاعات مال توست تأیید کن.'))window.initialProgress=JSON.parse(old)}catch{}}
@@ -288,31 +317,31 @@ async function enter(user){
  if(pending){await sync();if(pending)return}
  const result=await client.auth.signOut({scope:'local'});if(result.error){alert('خروج ناموفق بود، دوباره تلاش کن');return}location.reload()
  };
- const script=document.createElement('script');script.textContent=(await Promise.all(["course65-0.txt","course65-1.txt","course65-2.txt","course65-3.txt","course65-4.txt"].map(async path=>{for(let i=0;i<3;i++){try{const r=await fetch(path);if(r.ok)return await r.text()}catch{}await new Promise(r=>setTimeout(r,500*(i+1)))}throw Error('lesson load')}))).join('')+'\n'+el('courseSource').textContent;
+ const script=document.createElement('script');script.textContent=lessons+'\n'+el('courseSource').textContent;
  script.onload=()=>{form.remove();document.documentElement.classList.remove('locked')};
  document.body.append(script);script.onload()
 }
 form.onsubmit=async e=>{
- e.preventDefault();msg.textContent='در حال بررسی…';
+ e.preventDefault();retry.hidden=true;preload();msg.textContent='در حال تأیید ورود…';
  const username=el('accountEmail').value.trim().toLowerCase(),password=el('accountPassword').value;
  const credentials={email:username+'@madar.invalid',password};
  form.querySelector('fieldset').disabled=true;
  try{
  if(e.submitter?.value==='new'){
- const reg=await fetch(projectURL+'/functions/v1/madar-register',{method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+ msg.textContent='در حال ساخت حساب…';const reg=await timeoutFetch(projectURL+'/functions/v1/madar-register',{method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:JSON.stringify({username,password})});
  if(!reg.ok){msg.textContent=reg.status===429?'ظرفیت ثبت‌نام پر شده. ده دقیقه دیگر تلاش کن.':reg.status===409?'این نام قبلاً ثبت شده.':'ثبت‌نام انجام نشد. نام انگلیسی و رمز حداکثر ۷۲ بایتی انتخاب کن.';return}
  }
  let result=await client.auth.signInWithPassword(credentials);
- if(result.error?.name==='AuthRetryableFetchError'){await new Promise(r=>setTimeout(r,900));result=await client.auth.signInWithPassword(credentials)}
+ if(result.error?.name==='AuthRetryableFetchError'){msg.textContent='اتصال قطع شد. تلاش دوم…';result=await client.auth.signInWithPassword(credentials)}
  if(result.error)throw result.error;
  form.reset();
  if(result.data.session)await enter(result.data.user);
  else msg.textContent='دوباره وارد شو.'
- }catch(err){if(err.message==='lesson load'){msg.textContent='دریافت درس‌ها کامل نشد. صفحه رو دوباره باز کن.';return}msg.textContent='ورود یا ثبت‌نام انجام نشد. نام کاربری، رمز و اتصال را بررسی کن.'}
+ }catch(err){failed(err)}
  finally{form.querySelector('fieldset').disabled=false}
 };
  const {data:{session}}=await client.auth.getSession();
- if(session)await enter(session.user);
+ if(session){form.querySelector('fieldset').disabled=true;try{await enter(session.user)}catch(error){failed(error)}finally{form.querySelector('fieldset').disabled=false}}
 })().catch(()=>document.getElementById('statusText').textContent='دریافت اطلاعات حساب انجام نشد. اتصال و تنظیمات را بررسی کن.');
 
 </script></html>
